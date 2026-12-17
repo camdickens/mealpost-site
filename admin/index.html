@@ -11,7 +11,7 @@
 
 <section id="login" class="panel narrow" hidden>
   <h1>Sign in</h1>
-  <p class="sub">Email and password, then the 6-digit code from your authenticator app.</p>
+  <p class="sub">Email and password, then a 6-digit code we email you.</p>
   <label>Email<input id="email" type="email" autocomplete="username"></label>
   <label>Password<input id="password" type="password" autocomplete="current-password"></label>
   <button id="loginBtn">Sign in</button>
@@ -26,14 +26,11 @@
 </section>
 
 <section id="mfa" class="panel narrow" hidden>
-  <h1>Two-factor code</h1>
-  <div id="enroll" hidden>
-    <p>Scan this with an authenticator app (Google Authenticator, 1Password, Authy), then type the 6-digit code it shows.</p>
-    <img id="qr" alt="Authenticator QR code" width="200" height="200">
-    <p class="sub">Can't scan? Enter this key: <code id="secret"></code></p>
-  </div>
-  <label>6-digit code<input id="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+  <h1>Check your email</h1>
+  <p class="sub">We sent a 6-digit code to <b id="codeTo"></b>. It works for 10 minutes.</p>
+  <label>Code<input id="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
   <button id="totpBtn">Verify</button>
+  <p><a href="#" id="resend">Send a new code</a></p>
 </section>
 
 <section id="dash" hidden>

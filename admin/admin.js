@@ -29,7 +29,11 @@
   ['click', 'keydown', 'mousemove', 'touchstart'].forEach((e) => addEventListener(e, bump, { passive: true }));
 
   async function signOut(msg) {
-    await sb.auth.signOut().catch(() => {});
+    const { data } = await sb.auth.getSession();
+    if (data.session && !msg) {
+      fetch(`${URL}/functions/v1/admin`, { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'end' }) }).catch(() => {});
+    }
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     sessionStorage.clear();
     $('who').textContent = '';
     $('rows').innerHTML = '';
@@ -50,18 +54,16 @@
     });
     const out = await res.json().catch(() => ({}));
     if (res.status === 401) { await signOut('Session expired.'); throw new Error('Session expired.'); }
-    if (res.status === 403 && out.code !== 'mfa') { await signOut('This account is not an admin.'); throw new Error('Not allowed.'); }
-    if (res.status === 403) { await startMfa(); throw new Error('Two-factor sign-in required.'); }
+    if (res.status === 403) { await signOut(out.code ? 'Sign in again.' : 'This account is not an admin.'); throw new Error(out.error || 'Not allowed.'); }
     if (!res.ok) throw new Error(out.error || `Error ${res.status}`);
     return out;
   }
 
-  // ---------- sign-in ----------
+  // ---------- sign-in: password, then an emailed code ----------
+  let pendingEmail = '';
   async function route() {
     const { data: s } = await sb.auth.getSession();
     if (!s.session) return show('login');
-    const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.currentLevel !== 'aal2') return startMfa();
     try {
       const me = await api('me');
       $('who').textContent = me.email;
@@ -72,35 +74,39 @@
     } catch (e) { /* api() already routed */ }
   }
 
-  let factorId = null;
-  async function startMfa() {
-    show('mfa');
+  async function sendCode() {
+    const { error } = await sb.auth.signInWithOtp({ email: pendingEmail, options: { shouldCreateUser: false } });
+    if (error) throw new Error(/rate|seconds/i.test(error.message) ? 'Wait a minute before asking for another code.' : error.message);
+    $('codeTo').textContent = pendingEmail;
     $('totp').value = '';
-    const { data, error } = await sb.auth.mfa.listFactors();
-    if (error) return toast(error.message);
-    const verified = (data.totp || []).find((f) => f.status === 'verified');
-    if (verified) { factorId = verified.id; $('enroll').hidden = true; $('totp').focus(); return; }
-    for (const f of data.all || []) if (f.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: f.id });
-    const en = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'MealPost admin ' + new Date().toISOString().slice(0, 10) });
-    if (en.error) return toast(en.error.message);
-    factorId = en.data.id;
-    $('qr').src = en.data.totp.qr_code;
-    $('secret').textContent = en.data.totp.secret;
-    $('enroll').hidden = false;
+    show('mfa');
+    $('totp').focus();
   }
 
   $('loginBtn').onclick = (ev) => busy(ev.target, async () => {
-    const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+    const email = $('email').value.trim().toLowerCase();
+    const { error } = await sb.auth.signInWithPassword({ email, password: $('password').value });
     $('password').value = '';
     if (error) throw new Error('Wrong email or password.');
-    await route();
+    try {
+      await api('begin'); // records the password step on the server
+    } catch (e) { return; }
+    pendingEmail = email;
+    await sb.auth.signOut({ scope: 'local' }); // the code sign-in replaces this session
+    await sendCode();
   });
   $('password').onkeydown = (e) => { if (e.key === 'Enter') $('loginBtn').click(); };
   $('totp').onkeydown = (e) => { if (e.key === 'Enter') $('totpBtn').click(); };
+  $('resend').onclick = (e) => { e.preventDefault(); busy(e.target, sendCode); };
   $('totpBtn').onclick = (ev) => busy(ev.target, async () => {
-    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: $('totp').value.trim() });
-    if (error) throw new Error('That code didn’t work. Try the newest one.');
-    await route();
+    const { error } = await sb.auth.verifyOtp({ email: pendingEmail, token: $('totp').value.trim(), type: 'email' });
+    if (error) throw new Error('That code didn’t work. Use the newest email.');
+    const me = await api('finish');
+    $('who').textContent = me.email;
+    show('dash');
+    bump();
+    loadStats();
+    loadList();
   });
   $('forgot').onclick = (e) => { e.preventDefault(); $('resetBox').hidden = !$('resetBox').hidden; };
   $('sendReset').onclick = (ev) => busy(ev.target, async () => {
@@ -115,28 +121,12 @@
     if (pw.length < 12) throw new Error('Use at least 12 characters.');
     const v = await sb.auth.verifyOtp({ email: $('email').value.trim(), token: $('resetCode').value.trim(), type: 'recovery' });
     if (v.error) throw new Error('That code didn’t work.');
-    // Changing the password needs two-factor first when it's set up.
-    const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
-      sessionStorage.setItem('mp-pending-pw', '1');
-      window.__pendingPw = pw;
-      $('newPass').value = '';
-      toast('Enter your authenticator code to finish.');
-      return startMfa();
-    }
     const u = await sb.auth.updateUser({ password: pw });
     $('newPass').value = '';
     if (u.error) throw u.error;
-    toast('Password saved.');
+    await sb.auth.signOut({ scope: 'local' });
     $('resetBox').hidden = true;
-    await route();
-  });
-  sb.auth.onAuthStateChange(async (evt) => {
-    if (evt === 'MFA_CHALLENGE_VERIFIED' && window.__pendingPw) {
-      const pw = window.__pendingPw; window.__pendingPw = null; sessionStorage.removeItem('mp-pending-pw');
-      const u = await sb.auth.updateUser({ password: pw });
-      toast(u.error ? u.error.message : 'Password saved.');
-    }
+    toast('Password saved. Sign in with it now.');
   });
   $('signout').onclick = () => signOut();
 
