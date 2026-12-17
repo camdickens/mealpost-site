@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://jzdnafllbhkypbknwgfi.supabase.co; form-action 'none'; base-uri 'none'">
+<title>MealPost Admin</title>
+<link rel="stylesheet" href="admin.css">
+</head><body>
+<div id="app" hidden>
+<header><b>MealPost Admin</b><span id="who" class="sub"></span><button id="signout" class="ghost">Sign out</button></header>
+
+<section id="login" class="panel narrow" hidden>
+  <h1>Sign in</h1>
+  <p class="sub">Email and password, then the 6-digit code from your authenticator app.</p>
+  <label>Email<input id="email" type="email" autocomplete="username"></label>
+  <label>Password<input id="password" type="password" autocomplete="current-password"></label>
+  <button id="loginBtn">Sign in</button>
+  <p><a href="#" id="forgot">Set or reset password</a></p>
+  <div id="resetBox" hidden>
+    <p class="sub">We'll email a reset code to the address above.</p>
+    <button id="sendReset" class="ghost">Email me a code</button>
+    <label>Code from email<input id="resetCode" inputmode="numeric" autocomplete="one-time-code"></label>
+    <label>New password (12+ characters)<input id="newPass" type="password" autocomplete="new-password"></label>
+    <button id="setPass">Save password</button>
+  </div>
+</section>
+
+<section id="mfa" class="panel narrow" hidden>
+  <h1>Two-factor code</h1>
+  <div id="enroll" hidden>
+    <p>Scan this with an authenticator app (Google Authenticator, 1Password, Authy), then type the 6-digit code it shows.</p>
+    <img id="qr" alt="Authenticator QR code" width="200" height="200">
+    <p class="sub">Can't scan? Enter this key: <code id="secret"></code></p>
+  </div>
+  <label>6-digit code<input id="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+  <button id="totpBtn">Verify</button>
+</section>
+
+<section id="dash" hidden>
+  <div id="stats" class="stats"></div>
+  <div class="bar">
+    <input id="search" type="search" placeholder="Search email, name or user id">
+    <button id="auditBtn" class="ghost">Admin log</button>
+  </div>
+  <div class="split">
+    <div class="list"><table><thead><tr><th>User</th><th>Access</th><th>Joined</th><th>Last seen</th><th>AI 30d</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="pager"><button id="prev" class="ghost">‹ Prev</button><span id="page" class="sub"></span><button id="next" class="ghost">Next ›</button></div>
+    </div>
+    <div id="detail" class="detail"><p class="sub">Pick a user.</p></div>
+  </div>
+</section>
+<p id="toast" role="status" hidden></p>
+</div>
+<noscript>This page needs JavaScript.</noscript>
+<script src="supabase.js"></script>
+<script src="admin.js"></script>
+</body></html>
