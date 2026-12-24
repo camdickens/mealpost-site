@@ -43,17 +43,12 @@ footer a{color:var(--sub)}
 (function(){
   var p = new URLSearchParams(location.search);
   var clean = function(x){ return (x || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
-  var j = clean(p.get('j')), c = clean(p.get('c')), code = j || c;
-  if (!code) return;
+  var j = clean(p.get('j')), code = j;
+  if (!code) { document.querySelector('.card').style.display = 'none'; document.getElementById('n').style.display = 'none'; document.getElementById('open').href = 'mealpost://'; return; }
   document.getElementById('code').textContent = code;
-  if (j) {
-    document.getElementById('t').textContent = 'Shop from one grocery list';
-    document.getElementById('l').textContent = 'You were invited to share a MealPost grocery list. You both need MealPost Plus.';
-  } else {
-    document.getElementById('t').textContent = 'A free month of MealPost Plus';
-    document.getElementById('l').textContent = 'A friend sent you their code. New accounts get a month of Plus free.';
-  }
-  var deep = 'mealpost://code?' + (j ? 'j=' : 'r=') + code;
+  document.getElementById('t').textContent = 'Shop from one grocery list';
+  document.getElementById('l').textContent = 'You were invited to share a MealPost grocery list. You both need MealPost Plus.';
+  var deep = 'mealpost://code?j=' + code;
   document.getElementById('open').href = deep;
   document.getElementById('get').addEventListener('click', function(){ try { navigator.clipboard.writeText(code); } catch (e) {} });
   // Shared-list invites go to people who already have the app; open it right away.
