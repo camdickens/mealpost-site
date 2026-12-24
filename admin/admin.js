@@ -229,8 +229,8 @@
       <label>Favorite foods (comma separated)<input id="pFav" value="${esc((p.favorites || []).join(', '))}"></label>
       <label>Goal<input id="pGoal" maxlength="200" value="${esc(p.customGoal || '')}"></label>
       <div class="row">
-        <label>Calories<input id="tK" type="number" value="${t.kcal ?? ''}"></label><label>Protein g<input id="tP" type="number" value="${t.protein ?? ''}"></label>
-        <label>Carbs g<input id="tC" type="number" value="${t.carbs ?? ''}"></label><label>Fat g<input id="tF" type="number" value="${t.fat ?? ''}"></label>
+        <label>Calories<input id="tK" type="number" value="${Number(t.kcal) || ''}"></label><label>Protein g<input id="tP" type="number" value="${Number(t.protein) || ''}"></label>
+        <label>Carbs g<input id="tC" type="number" value="${Number(t.carbs) || ''}"></label><label>Fat g<input id="tF" type="number" value="${Number(t.fat) || ''}"></label>
       </div>
       <button id="pSave" ${d.profile ? '' : 'disabled'}>Save profile</button>${d.profile ? '' : '<p class="sub">They haven\u2019t finished setup, so there\u2019s no profile yet.</p>'}
 
