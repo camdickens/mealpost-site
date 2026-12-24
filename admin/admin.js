@@ -13,6 +13,7 @@
   const $ = (id) => document.getElementById(id);
   const show = (id) => { ['login', 'mfa', 'dash'].forEach((s) => ($(s).hidden = s !== id)); $('signout').hidden = id === 'login'; };
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3500); };
+  const arr = (x) => (Array.isArray(x) ? x : []);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const day = (d) => (d ? new Date(d).toLocaleDateString() : '–');
   const when = (d) => (d ? new Date(d).toLocaleString() : '–');
@@ -224,9 +225,10 @@
         <label>Recipes per meal / week<select id="pVariety">${opt({ 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' }, String(p.variety || 2))}</select></label>
       </div>
       <label>Allergies</label>
-      <div class="seg wrap">${Object.entries(ALLERGENS).map(([k, v]) => `<label><input type="checkbox" class="pAll" value="${k}" ${(p.allergies || []).includes(k) ? 'checked' : ''}> ${esc(v)}</label>`).join('')}</div>
-      <label>Foods they avoid (comma separated)<input id="pDis" value="${esc((p.dislikes || []).join(', '))}"></label>
-      <label>Favorite foods (comma separated)<input id="pFav" value="${esc((p.favorites || []).join(', '))}"></label>
+      <div class="seg wrap">${Object.entries(ALLERGENS).map(([k, v]) => `<label><input type="checkbox" class="pAll" value="${k}" ${arr(p.allergies).includes(k) ? 'checked' : ''}> ${esc(v)}</label>`).join('')}</div>
+      <label>Other allergies they typed (comma separated)<input id="pOther" value="${esc(arr(p.allergies).filter((a) => !Object.hasOwn(ALLERGENS, a)).join(', '))}"></label>
+      <label>Foods they avoid (comma separated)<input id="pDis" value="${esc(arr(p.dislikes).join(', '))}"></label>
+      <label>Favorite foods (comma separated)<input id="pFav" value="${esc(arr(p.favorites).join(', '))}"></label>
       <label>Goal<input id="pGoal" maxlength="200" value="${esc(p.customGoal || '')}"></label>
       <div class="row">
         <label>Calories<input id="tK" type="number" value="${Number(t.kcal) || ''}"></label><label>Protein g<input id="tP" type="number" value="${Number(t.protein) || ''}"></label>
@@ -262,11 +264,11 @@
     });
     $('notes').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { if (confirm('Delete this?')) busy(b, async () => { await api('delete_note', { note_id: Number(b.dataset.del) }); await reload('Deleted.'); }); }));
     $('pSave').onclick = (ev) => busy(ev.target, async () => {
-      const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 30);
+      const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 100);
       const num = (v, d) => (v === '' ? d : Math.max(0, Math.round(Number(v))));
       const patch = {
         displayName: $('pName').value.trim(), field: $('pField').value, diet: $('pDiet').value, units: $('pUnits').value,
-        variety: Number($('pVariety').value), allergies: [...document.querySelectorAll('.pAll:checked')].map((c) => c.value),
+        variety: Number($('pVariety').value), allergies: [...document.querySelectorAll('.pAll:checked')].map((c) => c.value).concat(list($('pOther').value).map((x) => x.toLowerCase())),
         dislikes: list($('pDis').value), favorites: list($('pFav').value), customGoal: $('pGoal').value.trim(),
       };
       const nt = { kcal: num($('tK').value, t.kcal), protein: num($('tP').value, t.protein), carbs: num($('tC').value, t.carbs), fat: num($('tF').value, t.fat) };
